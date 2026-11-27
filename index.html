@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site Generator</title>
+<style>
+  :root { --ink:#1d2a2c; --paper:#f6f5f1; --line:#d9d6cc; --accent:#0f6b63; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 Georgia, "Times New Roman", serif; color:var(--ink); background:var(--paper); }
+  main { max-width:760px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:1.9rem; line-height:1.15; margin:0 0 8px; }
+  p.sub { margin:0 0 20px; color:#4b5a5c; }
+  textarea { width:100%; min-height:110px; padding:12px; font:inherit; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); resize:vertical; }
+  textarea:focus-visible, button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0; }
+  button { font:inherit; padding:10px 16px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  button.alt { background:transparent; color:var(--accent); }
+  button:disabled { opacity:.5; cursor:wait; }
+  #status { min-height:1.5em; color:#4b5a5c; }
+  #status.err { color:#a3261d; }
+  iframe { width:100%; height:70vh; border:1px solid var(--line); border-radius:6px; background:#fff; display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Describe a website, get the page</h1>
+  <p class="sub">Write what the site is for and what it should include. The generated page appears below.</p>
+  <textarea id="prompt" placeholder="A landing page for a neighborhood bakery with opening hours, a menu, and a contact form"></textarea>
+  <div class="row">
+    <button id="go">Generate site</button>
+    <button id="copy" class="alt" disabled>Copy HTML</button>
+    <button id="dl" class="alt" disabled>Download</button>
+  </div>
+  <div id="status" role="status"></div>
+  <iframe id="preview" title="Generated site preview" sandbox="allow-scripts"></iframe>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let html = "";
+
+  function setStatus(msg, err) { $("status").textContent = msg; $("status").className = err ? "err" : ""; }
+
+  $("go").onclick = async () => {
+    const prompt = $("prompt").value.trim();
+    if (!prompt) return setStatus("Describe the site you want first.", true);
+    $("go").disabled = true;
+    setStatus("Generating. This can take up to a minute.");
+    try {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Request failed.");
+      html = data.html;
+      $("preview").srcdoc = html;
+      $("preview").style.display = "block";
+      $("copy").disabled = $("dl").disabled = false;
+      setStatus("Done. Edit the description and generate again to revise.");
+    } catch (e) {
+      setStatus(e.message, true);
+    } finally {
+      $("go").disabled = false;
+    }
+  };
+
+  $("copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(html); setStatus("HTML copied."); }
+    catch { setStatus("Copy failed. Use Download instead.", true); }
+  };
+
+  $("dl").onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    a.download = "site.html";
+    a.click();
+  };
+</script>
+</body>
+</html>
