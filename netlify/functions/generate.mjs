@@ -12,23 +12,24 @@ export default async (req) => {
   if (!prompt || prompt.length > 2000) {
     return Response.json({ error: "Enter a description under 2000 characters." }, { status: 400 });
   }
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": Netlify.env.get("ANTHROPIC_API_KEY"),
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: "claude-sonnet-5-5",
-      max_tokens: 8000,
-      system: SYSTEM,
-      messages: [{ role: "user", content: prompt }],
-    }),
-  });
+  const model = Netlify.env.get("GEMINI_MODEL") || "gemini-flash-latest";
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-goog-api-key": Netlify.env.get("GEMINI_API_KEY"),
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM }] },
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+      }),
+    }
+  );
   if (!res.ok) return Response.json({ error: "The AI request failed. Check your API key." }, { status: 502 });
   const data = await res.json();
-  let html = (data.content || []).map((b) => b.text || "").join("");
+  let html = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
   html = html.replace(/^```(?:html)?\s*/i, "").replace(/```\s*$/, "").trim();
   return Response.json({ html });
 };
